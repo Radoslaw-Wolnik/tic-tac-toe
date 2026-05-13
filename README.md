@@ -4,6 +4,9 @@ A small, silly project that turned into a surprisingly good excuse to explore so
 
 The game itself is trivial. The point is watching the algorithms work.
 
+### Snapshot of the app
+![alt text](app-snapshot.png "The screenshot of the app showing the graph and the play area")
+
 ---
 
 ## What it does
