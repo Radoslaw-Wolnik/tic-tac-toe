@@ -1,20 +1,38 @@
+import { motion } from 'framer-motion'
+
 interface BoardCellProps {
   value: string | null
   index: number
   isRecommended: boolean
+  isConsidering: boolean   // AI is currently evaluating this cell
+  isThinking: boolean      // AI thinking is active at all
   onClick: () => void
 }
 
-export function BoardCell({ value, index, isRecommended, onClick }: BoardCellProps) {
+export function BoardCell({
+  value,
+  index,
+  isRecommended,
+  isConsidering,
+  isThinking,
+  onClick,
+}: BoardCellProps) {
+  const isEmpty = value === null
+
   return (
-    <button
+    <motion.button
       type="button"
       onClick={onClick}
       aria-label={`Cell ${index + 1}${value ? `, ${value}` : ''}`}
-      data-filled={value !== null}
+      data-filled={!isEmpty}
       data-highlight={isRecommended}
-      className="board-cell"
-      disabled={value !== null}
+      disabled={!isEmpty || isThinking}
+      className={[
+        'board-cell relative',
+        isConsidering ? 'ring-2 ring-amber-400 border-amber-400/70 bg-amber-950/30' : '',
+      ].join(' ')}
+      animate={isConsidering ? { scale: [1, 1.06, 1] } : { scale: 1 }}
+      transition={isConsidering ? { duration: 0.25, repeat: Infinity } : {}}
     >
       <span
         className={
@@ -27,11 +45,16 @@ export function BoardCell({ value, index, isRecommended, onClick }: BoardCellPro
       >
         {value ?? ''}
       </span>
-      {isRecommended && value === null ? (
+      {isRecommended && isEmpty && !isThinking ? (
         <span className="absolute inset-x-0 bottom-2 text-[10px] font-semibold uppercase tracking-[0.25em] text-sky-300/80">
           best
         </span>
       ) : null}
-    </button>
+      {isConsidering && isEmpty ? (
+        <span className="absolute inset-x-0 bottom-2 text-[10px] font-semibold uppercase tracking-[0.25em] text-amber-300/80">
+          …
+        </span>
+      ) : null}
+    </motion.button>
   )
 }

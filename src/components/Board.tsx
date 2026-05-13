@@ -3,15 +3,16 @@ import { useTicTacToe } from '../game/useTicTacToe'
 import { BoardCell } from './BoardCell'
 
 export function Board() {
-  const { board, playMove, aiRecommendedMove, turn, status, winner, human, ai } = useTicTacToe()
+  const { board, playMove, aiRecommendedMove, turn, status, winner, human, ai, aiThinking } = useTicTacToe()
 
   const statusText = useMemo(() => {
+    if (aiThinking.active) return 'AI is thinking…'
     if (status === 'draw') return "It's a draw."
-    if (status === 'won') return winner === human ? 'Human wins.' : 'AI wins.'
-    return `Turn: ${turn}`
-  }, [human, status, turn, winner])
+    if (status === 'won') return winner === human ? 'You win!' : 'AI wins.'
+    return turn === human ? 'Your turn' : "AI's turn"
+  }, [human, status, turn, winner, aiThinking.active])
 
-  const recommendedLabel = aiRecommendedMove === null ? 'none' : `${aiRecommendedMove + 1}`
+  const recommendedLabel = aiRecommendedMove === null ? 'none' : `cell ${aiRecommendedMove + 1}`
 
   return (
     <div className="glass-panel p-5 sm:p-6">
@@ -19,11 +20,23 @@ export function Board() {
         <div>
           <p className="text-sm font-medium uppercase tracking-[0.28em] text-slate-400">Live board</p>
           <h2 className="mt-1 text-2xl font-semibold text-white">Play against perfect minimax</h2>
-          <p className="mt-2 text-sm text-slate-400">{statusText}</p>
+          <p className={[
+            'mt-2 text-sm transition-colors',
+            aiThinking.active ? 'text-amber-300' : 'text-slate-400',
+          ].join(' ')}>
+            {statusText}
+          </p>
         </div>
         <div className="flex flex-col items-end gap-2">
           <div className="label-chip">Human {human} · AI {ai}</div>
-          <div className="label-chip">Recommended: {recommendedLabel}</div>
+          {!aiThinking.active && (
+            <div className="label-chip">Best: {recommendedLabel}</div>
+          )}
+          {aiThinking.active && (
+            <div className="label-chip border-amber-500/40 text-amber-200 animate-pulse">
+              Thinking…
+            </div>
+          )}
         </div>
       </div>
 
@@ -33,7 +46,9 @@ export function Board() {
             key={index}
             value={value}
             index={index}
-            isRecommended={aiRecommendedMove === index}
+            isRecommended={aiRecommendedMove === index && !aiThinking.active}
+            isConsidering={aiThinking.active && aiThinking.highlight === index}
+            isThinking={aiThinking.active}
             onClick={() => playMove(index)}
           />
         ))}

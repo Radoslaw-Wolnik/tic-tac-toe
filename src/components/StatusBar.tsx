@@ -1,7 +1,8 @@
+import { useMemo } from 'react'
 import { useTicTacToe } from '../game/useTicTacToe'
 
 export function StatusBar() {
-  const { status, winner, aiRecommendedMove, startingPlayer, setStartingPlayer, reset } = useTicTacToe()
+  const { status, winner, aiRecommendedMove, startingPlayer, setStartingPlayer, reset, graph } = useTicTacToe()
 
   const title =
     status === 'playing'
@@ -14,15 +15,27 @@ export function StatusBar() {
 
   const subtitle =
     status === 'playing'
-      ? `Best move for the current turn: ${aiRecommendedMove === null ? 'none' : aiRecommendedMove + 1}`
+      ? `Best move for current turn: ${aiRecommendedMove === null ? 'none' : `cell ${aiRecommendedMove + 1}`}`
       : 'Use reset to start a new game.'
+
+  const prunedNodeCount = useMemo(() => {
+    let pruned = 0
+    for (const node of graph.nodes.values()) {
+      if (node.pruningCutoff) pruned++
+    }
+    return pruned
+  }, [graph])
 
   return (
     <div className="glass-panel flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
       <div>
         <p className="text-sm font-medium uppercase tracking-[0.28em] text-slate-400">Status</p>
-        <h1 className="mt-1 text-3xl font-semibold text-white">Tic-Tac-Toe DAG visualizer</h1>
+        <h1 className="mt-1 text-3xl font-semibold text-white">Tic-Tac-Toe DAG Explorer</h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">{subtitle}</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <div className="label-chip">{graph.nodes.size.toLocaleString()} unique states</div>
+          <div className="label-chip text-rose-300/80">{prunedNodeCount.toLocaleString()} α-β cutoffs</div>
+        </div>
       </div>
 
       <div className="flex flex-col items-start gap-3 sm:items-end">
