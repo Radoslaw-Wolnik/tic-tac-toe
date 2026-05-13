@@ -17,13 +17,10 @@ export function computeBestPath(
 
   while (current !== null) {
     keys.add(current.key)
-
     const bestMove = current.bestMove
     if (bestMove === null) break
-
-    const edge = current.children.find((candidate) => candidate.move === bestMove)
+    const edge = current.children.find((c) => c.move === bestMove && !c.pruned)
     if (!edge) break
-
     edgeSet.add(`${current.key}->${edge.key}`)
     current = nodes.get(edge.key) ?? null
   }

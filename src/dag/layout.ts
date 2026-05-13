@@ -1,24 +1,41 @@
-import { CANVAS_W, LAYER_GAP, MAX_DEPTH, NODE_SIZE } from './constants'
+import { LAYER_GAP, MAX_DEPTH, NODE_SIZE, NODE_H_GAP } from './constants'
 import type { GameGraph, GameNode } from '../types'
 
 export interface DagNodeLayout {
   node: GameNode
   x: number
   y: number
+  depth: number
 }
 
 export interface DagEdgeLayout {
   from: string
   to: string
+  pruned: boolean
 }
 
 export interface DagLayout {
   layouts: DagNodeLayout[]
   edges: DagEdgeLayout[]
+  canvasWidth: number
+  canvasHeight: number
 }
 
-export const EMPTY_LAYOUT: DagLayout = { layouts: [], edges: [] }
+export const EMPTY_LAYOUT: DagLayout = {
+  layouts: [],
+  edges: [],
+  canvasWidth: 800,
+  canvasHeight: 400,
+}
 
+/**
+ * Builds a proper layered DAG layout.
+ *
+ * Key improvements over the naive version:
+ * - Canvas width grows dynamically based on the widest layer
+ * - Nodes are spaced by NODE_SIZE + NODE_H_GAP so they never overlap
+ * - Layers are centred on the canvas so the root sits in the middle
+ */
 export function buildDagLayout(root: GameNode, graph: GameGraph): DagLayout {
   const assignedDepth = new Map<string, number>()
   const nodesByDepth = new Map<number, string[]>()
@@ -34,6 +51,7 @@ export function buildDagLayout(root: GameNode, graph: GameGraph): DagLayout {
 
     for (const edge of node.children) {
       const child = graph.nodes.get(edge.key)
+      // For pruned edges the child may not be in the graph — skip silently
       if (!child) continue
 
       const nextDepth = depth + 1
@@ -47,36 +65,42 @@ export function buildDagLayout(root: GameNode, graph: GameGraph): DagLayout {
         queue.push({ node: child, depth: nextDepth })
       }
 
-      edges.push({ from: node.key, to: child.key })
+      edges.push({ from: node.key, to: child.key, pruned: edge.pruned })
     }
   }
 
-  const layouts: DagNodeLayout[] = []
-  const maxLayer = Math.max(0, ...Array.from(nodesByDepth.keys()))
+  // Work out how wide the canvas needs to be
+  const cellSize = NODE_SIZE + NODE_H_GAP
+  const maxLayerCount = Math.max(1, ...Array.from(nodesByDepth.values()).map((v) => v.length))
+  const canvasWidth = Math.max(800, maxLayerCount * cellSize + NODE_H_GAP * 2)
 
-  for (let depth = 0; depth <= maxLayer; depth++) {
+  const layouts: DagNodeLayout[] = []
+  const maxDepth = Math.max(0, ...Array.from(nodesByDepth.keys()))
+  const canvasHeight = 60 + (maxDepth + 1) * LAYER_GAP + NODE_SIZE + 40
+
+  for (let depth = 0; depth <= maxDepth; depth++) {
     const keys = nodesByDepth.get(depth) ?? []
-    const spread = Math.max(keys.length - 1, 0)
-    const usableWidth = CANVAS_W - 160
-    const startX = 80
+    const totalWidth = keys.length * cellSize - NODE_H_GAP
+    const startX = (canvasWidth - totalWidth) / 2   // centre the layer
 
     keys.forEach((key, index) => {
       const node = graph.nodes.get(key)
       if (!node) return
-
-      const x =
-        spread === 0
-          ? CANVAS_W / 2 - NODE_SIZE / 2
-          : startX + (usableWidth / spread) * index - NODE_SIZE / 2
-
-      layouts.push({ node, x, y: 40 + depth * LAYER_GAP })
+      layouts.push({
+        node,
+        x: startX + index * cellSize,
+        y: 40 + depth * LAYER_GAP,
+        depth,
+      })
     })
   }
 
-  return { layouts, edges }
+  return { layouts, edges, canvasWidth, canvasHeight }
 }
 
-export function buildPositionMap(layouts: DagNodeLayout[]): Map<string, { x: number; y: number }> {
+export function buildPositionMap(
+  layouts: DagNodeLayout[],
+): Map<string, { x: number; y: number }> {
   const map = new Map<string, { x: number; y: number }>()
   for (const item of layouts) map.set(item.node.key, { x: item.x, y: item.y })
   return map
