@@ -1,26 +1,15 @@
 import type { Board } from '../../types'
 
-interface MiniBoardProps {
-  board: Board
-}
-
-export function MiniBoard({ board }: MiniBoardProps) {
+export function MiniBoard({ board }: { board: Board }) {
   return (
-    <div className="grid grid-cols-3 gap-0.5">
-      {board.map((cell, index) => (
+    <div className="grid grid-cols-3 gap-px">
+      {board.map((cell, i) => (
         <div
-          key={index}
-          className="flex h-5 w-5 items-center justify-center rounded border border-slate-700 bg-slate-950 text-[10px] font-bold"
+          key={i}
+          className="flex h-[17px] w-[17px] items-center justify-center rounded-sm text-[8px] font-bold"
+          style={{ background: '#faf8f4', border: '1px solid #ddd8cf' }}
         >
-          <span
-            className={
-              cell === 'X'
-                ? 'text-sky-300'
-                : cell === 'O'
-                  ? 'text-fuchsia-300'
-                  : 'text-slate-600'
-            }
-          >
+          <span style={{ color: cell === 'X' ? '#44537a' : cell === 'O' ? '#3d2e1e' : '#ddd8cf' }}>
             {cell ?? '·'}
           </span>
         </div>

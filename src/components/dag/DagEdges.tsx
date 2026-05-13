@@ -7,59 +7,34 @@ interface DagEdgesProps {
   edges: DagEdgeLayout[]
   positions: Map<string, { x: number; y: number }>
   bestPath: BestPath
-  showPruned: boolean
 }
 
-export function DagEdges({ edges, positions, bestPath, showPruned }: DagEdgesProps) {
+export function DagEdges({ edges, positions, bestPath }: DagEdgesProps) {
   return (
     <>
       {edges.map((edge, index) => {
-        if (edge.pruned && !showPruned) return null
+        if (edge.pruned) return null
         const from = positions.get(edge.from)
-        const to = positions.get(edge.to)
+        const to   = positions.get(edge.to)
         if (!from || !to) return null
 
-        const startX = from.x + NODE_SIZE / 2
-        const startY = from.y + NODE_SIZE
-        const endX = to.x + NODE_SIZE / 2
-        const endY = to.y
-        const controlY = (startY + endY) / 2
-        const d = `M ${startX} ${startY} C ${startX} ${controlY}, ${endX} ${controlY}, ${endX} ${endY}`
-        const edgeKey = `${edge.from}->${edge.to}`
-        const isBest = bestPath.edgeSet.has(edgeKey)
-
-        let stroke = '#334155'
-        let strokeWidth = 1.5
-        let opacity = 0.45
-        let dashArray = '6 6'
-        let glowClass = ''
-
-        if (edge.pruned) {
-          stroke = '#7f1d1d'
-          strokeWidth = 1
-          opacity = 0.35
-          dashArray = '3 8'
-        } else if (isBest) {
-          stroke = '#38bdf8'
-          strokeWidth = 3
-          opacity = 1
-          dashArray = '0'
-          glowClass = 'drop-shadow-[0_0_8px_rgba(56,189,248,0.8)]'
-        }
+        const sx = from.x + NODE_SIZE / 2, sy = from.y + NODE_SIZE
+        const ex = to.x   + NODE_SIZE / 2, ey = to.y
+        const cy = (sy + ey) / 2
+        const d  = `M ${sx} ${sy} C ${sx} ${cy}, ${ex} ${cy}, ${ex} ${ey}`
+        const edgeId = `${edge.from}->${edge.to}`
+        const isBest = bestPath.edgeSet.has(edgeId)
 
         return (
           <motion.path
-            key={`${edgeKey}-${index}`}
-            d={d}
-            fill="none"
-            stroke={stroke}
-            strokeWidth={strokeWidth}
-            strokeDasharray={dashArray}
-            opacity={opacity}
-            initial={{ pathLength: 0, opacity: 0 }}
-            animate={{ pathLength: 1, opacity }}
-            transition={{ duration: 0.5, ease: 'easeOut' }}
-            className={glowClass}
+            key={`${edgeId}-${index}`}
+            d={d} fill="none"
+            stroke={isBest ? '#7a90b8' : '#ddd8cf'}
+            strokeWidth={isBest ? 2 : 1}
+            opacity={isBest ? 1 : 0.7}
+            initial={{ pathLength: 0 }}
+            animate={{ pathLength: 1 }}
+            transition={{ duration: 0.35, ease: 'easeOut' }}
           />
         )
       })}

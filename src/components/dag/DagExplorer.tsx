@@ -1,6 +1,6 @@
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useTicTacToe } from '../../game/useTicTacToe'
-import { VIEWPORT_H, NODE_SIZE } from '../../dag/constants'
+import { NODE_SIZE } from '../../dag/constants'
 import { buildDagLayout, buildPositionMap, EMPTY_LAYOUT } from '../../dag/layout'
 import { computeBestPath, EMPTY_BEST_PATH } from '../../dag/bestPath'
 import { usePanZoom } from '../../dag/usePanZoom'
@@ -8,12 +8,11 @@ import { DagEdges } from './DagEdges'
 import { DagNodes } from './DagNodes'
 import { MctsPanel } from './MctsPanel'
 
-type Tab = 'dag' | 'mcts'
+type Tab = 'graph' | 'mcts'
 
 export function DagExplorer() {
   const { treeNode, graph } = useTicTacToe()
-  const [tab, setTab] = useState<Tab>('dag')
-  const [showPruned, setShowPruned] = useState(false)
+  const [tab, setTab]             = useState<Tab>('graph')
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
 
   const root = treeNode ?? graph.nodes.get(graph.rootKey) ?? null
@@ -23,183 +22,141 @@ export function DagExplorer() {
     [graph, root],
   )
   const positions = useMemo(() => buildPositionMap(layouts), [layouts])
-  const bestPath = useMemo(
+  const bestPath  = useMemo(
     () => (root ? computeBestPath(root, graph.nodes) : EMPTY_BEST_PATH),
     [graph.nodes, root],
   )
 
-  // viewportRef lives inside the hook — it registers a native { passive: false }
-  // wheel listener so zooming doesn't also scroll the page.
   const panZoom = usePanZoom()
+  const currentCentreRef = useRef<{ cx: number; cy: number } | null>(null)
 
-  // Keep selected node in sync with live game state
-  useEffect(() => {
-    if (root) setSelectedKey(root.key)
-  }, [root])
+  useEffect(() => { if (root) setSelectedKey(root.key) }, [root])
 
-  // Auto-centre viewport on the current game node whenever it changes
   useLayoutEffect(() => {
     if (!root) return
     const pos = positions.get(root.key)
     if (!pos) return
-    const vw = panZoom.viewportRef.current?.clientWidth ?? 900
-    panZoom.centerOn(
-      pos.x + NODE_SIZE / 2,
-      pos.y + NODE_SIZE / 2,
-      vw,
-      VIEWPORT_H,
-      0.85,
-    )
-  // centerOn is stable (useCallback with no deps), root.key + positions are the real triggers
+    const cx = pos.x + NODE_SIZE / 2
+    const cy = pos.y + NODE_SIZE / 2
+    currentCentreRef.current = { cx, cy }
+    panZoom.centerOn(cx, cy, 0.85)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [root?.key, positions])
 
+  function handleRecentre() {
+    if (currentCentreRef.current) {
+      panZoom.centerOn(currentCentreRef.current.cx, currentCentreRef.current.cy, 0.85)
+    }
+  }
+
   const selectedNode = selectedKey ? (graph.nodes.get(selectedKey) ?? null) : null
-  const nonPrunedEdges = edges.filter((e) => !e.pruned).length
-  const prunedEdges = edges.length - nonPrunedEdges
 
   return (
-    <div className="glass-panel overflow-hidden p-5 sm:p-6">
+    <div className="panel flex min-w-0 flex-1 flex-col overflow-hidden">
       {/* Header */}
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-medium uppercase tracking-[0.28em] text-slate-400">DAG visualizer</p>
-          <h2 className="mt-1 text-2xl font-semibold text-white">Shared board states</h2>
-          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-400">
-            Each unique position is stored once. The fuchsia ring marks the current game state.
-            Blue edges are the best continuation found by minimax.
+      <div className="flex shrink-0 items-center justify-between border-b border-stone-100 px-4 py-2.5">
+        <div className="flex items-center gap-4">
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-stone-400">
+            Game graph
           </p>
+          <div className="flex items-center gap-0.5">
+            {(['graph', 'mcts'] as Tab[]).map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTab(t)}
+                className={[
+                  'rounded-md px-3 py-1 text-xs font-semibold transition-colors',
+                  tab === t ? 'bg-stone-100 text-stone-700' : 'text-stone-400 hover:text-stone-600',
+                ].join(' ')}
+              >
+                {t === 'graph' ? 'DAG' : 'MCTS'}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="label-chip">{layouts.length} nodes</div>
-          <div className="label-chip">{nonPrunedEdges} edges</div>
-          {prunedEdges > 0 && (
-            <div className="label-chip text-rose-300/70">{prunedEdges} pruned</div>
+
+        <div className="flex items-center gap-3">
+          {selectedNode && tab === 'graph' && (
+            <span className="text-[11px] tabular-nums text-stone-400">
+              score{' '}
+              <span style={{ color: selectedNode.score > 0 ? '#3d6b3d' : selectedNode.score < 0 ? '#7f3d3d' : '#9c9489' }}>
+                {selectedNode.score > 0 ? '+' : ''}{selectedNode.score}
+              </span>
+              {'  '}α {selectedNode.alpha === -Infinity ? '-∞' : selectedNode.alpha}
+              {'  '}β {selectedNode.beta === Infinity ? '+∞' : selectedNode.beta}
+            </span>
           )}
-          <button
-            type="button"
-            onClick={() => setShowPruned((p) => !p)}
-            className={[
-              'label-chip border transition',
-              showPruned
-                ? 'border-rose-500/50 bg-rose-950/40 text-rose-300'
-                : 'border-slate-600 text-slate-400 hover:text-slate-200',
-            ].join(' ')}
-          >
-            {showPruned ? 'Hide pruned' : 'Show pruned'}
-          </button>
-          <button type="button" onClick={panZoom.reset} className="label-chip border-sky-400/40 text-sky-200">
-            Reset view
-          </button>
+          {tab === 'graph' && (
+            <button
+              type="button"
+              onClick={handleRecentre}
+              className="text-xs font-medium text-stone-400 transition-colors hover:text-stone-600"
+            >
+              Re-centre
+            </button>
+          )}
+          <span className="text-[11px] tabular-nums text-stone-300">
+            {layouts.length} nodes
+          </span>
         </div>
       </div>
 
-      {/* Tab switcher */}
-      <div className="mb-4 flex w-fit items-center gap-1 rounded-xl border border-slate-700 bg-slate-950/50 p-1">
-        {(['dag', 'mcts'] as Tab[]).map((t) => (
-          <button
-            key={t}
-            type="button"
-            onClick={() => setTab(t)}
-            className={[
-              'rounded-lg px-4 py-1.5 text-sm font-semibold transition',
-              tab === t ? 'bg-sky-500/20 text-sky-200' : 'text-slate-400 hover:text-slate-200',
-            ].join(' ')}
-          >
-            {t === 'dag' ? 'Graph' : 'MCTS'}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'dag' && (
-        <>
-          {/* Canvas viewport — viewportRef from hook handles wheel passivity */}
+      {/* Canvas */}
+      {tab === 'graph' && (
+        <div
+          ref={panZoom.viewportRef}
+          className="relative min-h-0 flex-1 overflow-hidden"
+          style={{ cursor: panZoom.dragging ? 'grabbing' : 'grab', background: '#f7f4ef' }}
+          onPointerDown={panZoom.onPointerDown}
+          onPointerMove={panZoom.onPointerMove}
+          onPointerUp={panZoom.onPointerUp}
+          onPointerLeave={panZoom.onPointerUp}
+        >
+          {/* Subtle grid */}
           <div
-            ref={panZoom.viewportRef}
-            className="relative overflow-hidden rounded-2xl border border-slate-700 bg-slate-950/45"
-            style={{ height: VIEWPORT_H }}
-            onPointerDown={panZoom.onPointerDown}
-            onPointerMove={panZoom.onPointerMove}
-            onPointerUp={panZoom.onPointerUp}
-            onPointerLeave={panZoom.onPointerUp}
+            className="pointer-events-none absolute inset-0"
+            style={{
+              backgroundImage: 'radial-gradient(circle, #ddd8cf 1px, transparent 1px)',
+              backgroundSize: '24px 24px',
+            }}
+          />
+
+          <div
+            className="absolute left-0 top-0"
+            style={{
+              width: canvasWidth, height: canvasHeight,
+              transform: `translate(${panZoom.offset.x}px, ${panZoom.offset.y}px) scale(${panZoom.scale})`,
+              transformOrigin: '0 0',
+              willChange: 'transform',
+            }}
           >
-            {/* Subtle dot grid */}
-            <div
-              className="pointer-events-none absolute inset-0 opacity-[0.03]"
-              style={{
-                backgroundImage: 'radial-gradient(circle, #94a3b8 1px, transparent 1px)',
-                backgroundSize: '32px 32px',
-              }}
-            />
-
-            <div
-              className="absolute left-0 top-0"
-              style={{
-                width: canvasWidth,
-                height: canvasHeight,
-                transform: `translate(${panZoom.offset.x}px, ${panZoom.offset.y}px) scale(${panZoom.scale})`,
-                transformOrigin: '0 0',
-                cursor: panZoom.dragging ? 'grabbing' : 'grab',
-                willChange: 'transform',
-              }}
-            >
-              <svg width={canvasWidth} height={canvasHeight} overflow="visible">
-                <DagEdges
-                  edges={edges}
-                  positions={positions}
-                  bestPath={bestPath}
-                  showPruned={showPruned}
-                />
-                <DagNodes
-                  layouts={layouts}
-                  bestPath={bestPath}
-                  selectedKey={selectedKey}
-                  currentKey={root?.key ?? null}
-                  showPruned={showPruned}
-                  onSelect={setSelectedKey}
-                />
-              </svg>
-            </div>
-
-            {/* Zoom level indicator */}
-            <div className="absolute bottom-3 right-3 rounded-lg border border-slate-700 bg-slate-950/80 px-2.5 py-1 text-[11px] tabular-nums text-slate-400 backdrop-blur">
-              {Math.round(panZoom.scale * 100)}%
-            </div>
+            <svg width={canvasWidth} height={canvasHeight} overflow="visible">
+              <DagEdges edges={edges} positions={positions} bestPath={bestPath} />
+              <DagNodes
+                layouts={layouts}
+                bestPath={bestPath}
+                selectedKey={selectedKey}
+                currentKey={root?.key ?? null}
+                onSelect={setSelectedKey}
+              />
+            </svg>
           </div>
 
-          {/* Footer info panels */}
-          <div className="mt-4 grid gap-3 md:grid-cols-3">
-            <div className="soft-panel p-4">
-              <p className="text-xs uppercase tracking-[0.25em] text-slate-500">Alpha-beta pruning</p>
-              <p className="mt-2 text-sm leading-6 text-slate-300">
-                {prunedEdges > 0
-                  ? `${prunedEdges} branches skipped — they can't change the optimal result.`
-                  : 'No branches pruned at this depth.'}
-                {' '}Toggle "Show pruned" to see them in red.
-              </p>
-            </div>
-            <div className="soft-panel p-4">
-              <p className="text-xs uppercase tracking-[0.25em] text-slate-500">Best path</p>
-              <p className="mt-2 text-sm leading-6 text-slate-300">
-                Blue edges trace optimal play from the current position.
-                Fuchsia ring = where you are now. Graph auto-centres on each move.
-              </p>
-            </div>
-            <div className="soft-panel p-4">
-              <p className="text-xs uppercase tracking-[0.25em] text-slate-500">Selected node</p>
-              <p className="mt-2 text-sm leading-6 text-slate-300">
-                {selectedNode
-                  ? `Score ${selectedNode.score > 0 ? '+' : ''}${selectedNode.score} · α=${
-                      selectedNode.alpha === -Infinity ? '-∞' : selectedNode.alpha
-                    } · β=${selectedNode.beta === Infinity ? '+∞' : selectedNode.beta}`
-                  : 'Click any node to inspect its minimax score and α/β window.'}
-              </p>
-            </div>
+          <div
+            className="pointer-events-none absolute bottom-3 right-3 rounded px-2 py-1 text-[11px] tabular-nums text-stone-400"
+            style={{ background: 'rgba(247,244,239,0.9)', border: '1px solid #e5e0d8' }}
+          >
+            {Math.round(panZoom.scale * 100)}%
           </div>
-        </>
+        </div>
       )}
 
-      {tab === 'mcts' && <MctsPanel />}
+      {tab === 'mcts' && (
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <MctsPanel />
+        </div>
+      )}
     </div>
   )
 }

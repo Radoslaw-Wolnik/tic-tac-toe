@@ -2,73 +2,43 @@ import { useEffect, useMemo, useState } from 'react'
 import { runMcts, type MctsResult } from '../../mcts/mcts'
 import { useTicTacToe } from '../../game/useTicTacToe'
 
-const SIMULATIONS = 3000
-
-function Bar({ value, max, colour }: { value: number; max: number; colour: string }) {
-  const pct = max > 0 ? (value / max) * 100 : 0
-  return (
-    <div className="relative h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-      <div
-        className="absolute inset-y-0 left-0 rounded-full transition-all duration-500"
-        style={{ width: `${pct}%`, background: colour }}
-      />
-    </div>
-  )
-}
+const SIM_OPTIONS = [500, 1000, 3000, 6000] as const
 
 export function MctsPanel() {
   const { board, turn, status } = useTicTacToe()
-  const [results, setResults] = useState<MctsResult[]>([])
-  const [running, setRunning] = useState(false)
-  const [simCount, setSimCount] = useState(SIMULATIONS)
-
+  const [results, setResults]   = useState<MctsResult[]>([])
+  const [running, setRunning]   = useState(false)
+  const [sims, setSims]         = useState(2000)
   const boardKey = board.map((c) => c ?? '-').join('')
 
   useEffect(() => {
     if (status !== 'playing') { setResults([]); return }
     setRunning(true)
-    // Run in a microtask so the UI can update first
     const id = setTimeout(() => {
-      const r = runMcts(board, turn, simCount)
-      setResults(r)
+      setResults(runMcts(board, turn, sims))
       setRunning(false)
     }, 10)
     return () => clearTimeout(id)
-  }, [boardKey, turn, status, simCount])
+  }, [boardKey, turn, status, sims])
 
   const maxVisits = useMemo(() => Math.max(...results.map((r) => r.visits), 1), [results])
 
   if (status !== 'playing' && results.length === 0) {
-    return (
-      <div className="soft-panel p-5">
-        <p className="text-xs uppercase tracking-[0.25em] text-slate-500">MCTS comparison</p>
-        <p className="mt-3 text-sm text-slate-400">Start a game to see Monte Carlo Tree Search estimates.</p>
-      </div>
-    )
+    return <p className="text-sm text-stone-400">Start a game to see MCTS estimates.</p>
   }
 
   return (
-    <div className="soft-panel p-5">
-      <div className="mb-4 flex items-center justify-between">
-        <div>
-          <p className="text-xs uppercase tracking-[0.25em] text-slate-500">MCTS comparison</p>
-          <p className="mt-1 text-sm text-slate-300">
-            {running ? 'Running simulations…' : `${simCount.toLocaleString()} simulations · turn: ${turn}`}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {([500, 1000, 3000, 6000] as const).map((n) => (
-            <button
-              key={n}
-              type="button"
-              onClick={() => setSimCount(n)}
-              className={[
-                'rounded-full px-2.5 py-1 text-[11px] font-semibold transition',
-                simCount === n
-                  ? 'bg-sky-500/20 text-sky-200'
-                  : 'text-slate-500 hover:text-slate-300',
-              ].join(' ')}
-            >
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <p className="text-[11px] font-semibold uppercase tracking-widest text-stone-400">
+          {running ? 'Running…' : `${sims.toLocaleString()} simulations · ${turn} to move`}
+        </p>
+        <div className="flex gap-1">
+          {SIM_OPTIONS.map((n) => (
+            <button key={n} type="button" onClick={() => setSims(n)}
+              className={['rounded px-2 py-0.5 text-[11px] font-semibold transition-colors',
+                sims === n ? 'bg-stone-100 text-stone-700' : 'text-stone-400 hover:text-stone-600',
+              ].join(' ')}>
               {n >= 1000 ? `${n / 1000}k` : n}
             </button>
           ))}
@@ -76,37 +46,37 @@ export function MctsPanel() {
       </div>
 
       {running ? (
-        <div className="flex items-center gap-3 py-4">
-          <div className="h-4 w-4 animate-spin rounded-full border-2 border-sky-400 border-t-transparent" />
-          <span className="text-sm text-slate-400">Computing…</span>
+        <div className="flex items-center gap-2 text-sm text-stone-400">
+          <span className="inline-block h-3 w-3 animate-spin rounded-full border border-stone-400 border-t-transparent" />
+          Computing…
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {results.map((r) => {
             const pct = (r.winRate * 100).toFixed(1)
-            const col = r.winRate > 0.55 ? '#34d399' : r.winRate < 0.35 ? '#f87171' : '#94a3b8'
+            const barW = maxVisits > 0 ? (r.visits / maxVisits) * 100 : 0
+            const col = r.winRate > 0.55 ? '#3d6b3d' : r.winRate < 0.35 ? '#7f3d3d' : '#6b5e4a'
             return (
-              <div key={r.move} className="space-y-1">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-semibold text-slate-200">Cell {r.move + 1}</span>
-                  <span className="tabular-nums" style={{ color: col }}>{pct}% win rate</span>
-                  <span className="text-slate-500">{r.visits.toLocaleString()} visits</span>
+              <div key={r.move}>
+                <div className="mb-1 flex items-baseline justify-between">
+                  <span className="text-xs font-semibold text-stone-600">Cell {r.move + 1}</span>
+                  <span className="text-xs tabular-nums font-medium" style={{ color: col }}>{pct}%</span>
                 </div>
-                <Bar value={r.visits} max={maxVisits} colour={col} />
-                <div className="flex gap-3 text-[10px] text-slate-500 tabular-nums">
-                  <span>W {r.wins}</span>
-                  <span>D {r.draws}</span>
-                  <span>L {r.losses}</span>
+                <div className="h-1 w-full overflow-hidden rounded-full bg-stone-100">
+                  <div className="h-full rounded-full transition-all duration-500"
+                    style={{ width: `${barW}%`, background: col }} />
+                </div>
+                <div className="mt-1 flex gap-3 text-[10px] tabular-nums text-stone-300">
+                  <span>W {r.wins}</span><span>D {r.draws}</span><span>L {r.losses}</span>
+                  <span className="ml-auto">{r.visits.toLocaleString()} visits</span>
                 </div>
               </div>
             )
           })}
         </div>
       )}
-
-      <p className="mt-4 text-[10px] leading-5 text-slate-600">
-        MCTS uses random playouts (no perfect play). Higher simulations = more accurate estimates.
-        Compare with the minimax score above to see where they agree or diverge.
+      <p className="text-[11px] leading-5 text-stone-300">
+        MCTS uses random playouts — not perfect play. Higher simulations = more accurate estimates. Compare win rates with the minimax scores in the DAG view.
       </p>
     </div>
   )

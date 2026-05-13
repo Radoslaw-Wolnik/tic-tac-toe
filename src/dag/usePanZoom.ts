@@ -1,45 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 
-export interface PanZoomState {
+export interface PanZoom {
   offset: { x: number; y: number }
   scale: number
   dragging: boolean
-}
-
-export interface PanZoomHandlers {
-  /** Attach this ref to the viewport div — the hook registers a native wheel
-   *  listener on it with { passive: false } so preventDefault() actually works
-   *  and the page doesn't scroll while the user zooms the canvas. */
   viewportRef: React.RefObject<HTMLDivElement>
   onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void
   onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => void
   onPointerUp: () => void
-  reset: () => void
-  centerOn: (cx: number, cy: number, viewportW: number, viewportH: number, targetScale?: number) => void
-  setOffset: (o: { x: number; y: number }) => void
+  centerOn: (cx: number, cy: number, targetScale?: number) => void
 }
 
-export type PanZoom = PanZoomState & PanZoomHandlers
-
-const MIN_SCALE = 0.55
+const MIN_SCALE = 0.5
 const MAX_SCALE = 2.5
 
 export function usePanZoom(): PanZoom {
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const [scale, setScale] = useState(0.8)
   const [dragging, setDragging] = useState(false)
+
   const dragStart = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null)
   const viewportRef = useRef<HTMLDivElement>(null)
-  // Keep a ref to scale so the native wheel handler (closed over once) can read
-  // the current value without being re-registered every render.
-  const scaleRef = useRef(scale)
-  scaleRef.current = scale
 
-  // Register a NON-PASSIVE native wheel listener on the viewport element.
-  // React's synthetic onWheel runs on a passive listener in modern browsers,
-  // which means calling e.preventDefault() there is silently ignored — the page
-  // scrolls anyway. Attaching directly with { passive: false } fixes this.
+  // Keep live refs so the native wheel handler can read them without being re-registered
+  const offsetRef = useRef(offset)
+  const scaleRef  = useRef(scale)
+  offsetRef.current = offset
+  scaleRef.current  = scale
+
   useEffect(() => {
     const el = viewportRef.current
     if (!el) return
@@ -47,10 +36,27 @@ export function usePanZoom(): PanZoom {
     function handleWheel(e: WheelEvent) {
       e.preventDefault()
       e.stopPropagation()
-      setScale((prev) => {
-        const next = prev - e.deltaY * 0.0012
-        return Math.min(MAX_SCALE, Math.max(MIN_SCALE, next))
-      })
+
+      const rect = el!.getBoundingClientRect()
+      // Mouse position relative to the viewport element
+      const mx = e.clientX - rect.left
+      const my = e.clientY - rect.top
+
+      const oldScale  = scaleRef.current
+      const oldOffset = offsetRef.current
+      const rawNext   = oldScale * (1 - e.deltaY * 0.001)
+      const newScale  = Math.min(MAX_SCALE, Math.max(MIN_SCALE, rawNext))
+
+      // Zoom towards the cursor: keep the canvas point under the cursor fixed
+      const newOffset = {
+        x: mx - (mx - oldOffset.x) * (newScale / oldScale),
+        y: my - (my - oldOffset.y) * (newScale / oldScale),
+      }
+
+      scaleRef.current  = newScale
+      offsetRef.current = newOffset
+      setScale(newScale)
+      setOffset(newOffset)
     }
 
     el.addEventListener('wheel', handleWheel, { passive: false })
@@ -77,33 +83,21 @@ export function usePanZoom(): PanZoom {
     dragStart.current = null
   }
 
-  const reset = () => {
-    setOffset({ x: 0, y: 0 })
-    setScale(0.8)
-  }
+  /** Centre the canvas point (cx, cy) in the viewport. */
+  const centerOn = useCallback((cx: number, cy: number, targetScale?: number) => {
+    const el = viewportRef.current
+    if (!el) return
+    const { width, height } = el.getBoundingClientRect()
+    const s = targetScale ?? scaleRef.current
+    const newOffset = {
+      x: width  / 2 - cx * s,
+      y: height / 2 - cy * s,
+    }
+    scaleRef.current  = s
+    offsetRef.current = newOffset
+    setScale(s)
+    setOffset(newOffset)
+  }, [])
 
-  const centerOn = useCallback(
-    (cx: number, cy: number, viewportW: number, viewportH: number, targetScale?: number) => {
-      const s = targetScale ?? scaleRef.current
-      setScale(s)
-      setOffset({
-        x: viewportW / 2 - cx * s,
-        y: viewportH / 2 - cy * s,
-      })
-    },
-    [],
-  )
-
-  return {
-    offset,
-    scale,
-    dragging,
-    viewportRef,
-    onPointerDown,
-    onPointerMove,
-    onPointerUp,
-    reset,
-    centerOn,
-    setOffset,
-  }
+  return { offset, scale, dragging, viewportRef, onPointerDown, onPointerMove, onPointerUp, centerOn }
 }
