@@ -141,3 +141,21 @@ Tic-Tac-Toe is a solved game. The outcome of perfect play is always a draw. But 
 ## Built with
 
 React · TypeScript · Tailwind CSS · Framer Motion · Vite
+
+
+## ToDo
+- the center should show the current board in the graph but not in the center but in the upper center - like 
+```
+------------------
+i      here      i
+i                i
+i                i
+i                i
+------------------
+```
+- im not sure if the board icons shoudl become bigger in the graph view on hover, and if so then they should not cut the boarders but become bigger
+- mby the lines for the graph view could be nicer and less tangled, the view coudl be improved
+- the background for the graph is nice but it should move with the the graphs, mby a bigger gap between rows (now they are quite close to each other)
+- ai thinking could be more visible (different colour or sth like that)
+- the arrows svg to redo and undo move are not arrows
+- some legend - description of what the numbers under the boards in the board graph mean, what is the score
