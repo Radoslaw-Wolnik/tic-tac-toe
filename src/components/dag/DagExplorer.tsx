@@ -28,7 +28,9 @@ export function DagExplorer() {
   )
 
   const panZoom = usePanZoom()
-  const currentCentreRef = useRef<{ cx: number; cy: number } | null>(null)
+
+  // Store the root canvas coords so Re-centre can always find them
+  const rootCanvasCoordsRef = useRef<{ cx: number; cy: number } | null>(null)
 
   useEffect(() => { if (root) setSelectedKey(root.key) }, [root])
 
@@ -38,15 +40,15 @@ export function DagExplorer() {
     if (!pos) return
     const cx = pos.x + NODE_SIZE / 2
     const cy = pos.y + NODE_SIZE / 2
-    currentCentreRef.current = { cx, cy }
-    panZoom.centerOn(cx, cy, 0.85)
+    rootCanvasCoordsRef.current = { cx, cy }
+    // Place root near the top-centre of the viewport
+    panZoom.centerOnTop(cx, cy, 0.85)
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [root?.key, positions])
 
   function handleRecentre() {
-    if (currentCentreRef.current) {
-      panZoom.centerOn(currentCentreRef.current.cx, currentCentreRef.current.cy, 0.85)
-    }
+    const coords = rootCanvasCoordsRef.current
+    if (coords) panZoom.centerOnTop(coords.cx, coords.cy, 0.85)
   }
 
   const selectedNode = selectedKey ? (graph.nodes.get(selectedKey) ?? null) : null
@@ -104,56 +106,103 @@ export function DagExplorer() {
 
       {/* Canvas */}
       {tab === 'graph' && (
-        <div
-          ref={panZoom.viewportRef}
-          className="relative min-h-0 flex-1 overflow-hidden"
-          style={{ cursor: panZoom.dragging ? 'grabbing' : 'grab', background: '#f7f4ef' }}
-          onPointerDown={panZoom.onPointerDown}
-          onPointerMove={panZoom.onPointerMove}
-          onPointerUp={panZoom.onPointerUp}
-          onPointerLeave={panZoom.onPointerUp}
-        >
-          {/* Subtle grid */}
+        <>
           <div
-            className="pointer-events-none absolute inset-0"
+            ref={panZoom.viewportRef}
+            className="relative min-h-0 flex-1 overflow-hidden"
             style={{
-              backgroundImage: 'radial-gradient(circle, #ddd8cf 1px, transparent 1px)',
-              backgroundSize: '24px 24px',
+              cursor: panZoom.dragging ? 'grabbing' : 'grab',
+              background: '#f7f4ef',
             }}
-          />
-
-          <div
-            className="absolute left-0 top-0"
-            style={{
-              width: canvasWidth, height: canvasHeight,
-              transform: `translate(${panZoom.offset.x}px, ${panZoom.offset.y}px) scale(${panZoom.scale})`,
-              transformOrigin: '0 0',
-              willChange: 'transform',
-            }}
+            onPointerDown={panZoom.onPointerDown}
+            onPointerMove={panZoom.onPointerMove}
+            onPointerUp={panZoom.onPointerUp}
+            onPointerLeave={panZoom.onPointerUp}
           >
-            <svg width={canvasWidth} height={canvasHeight} overflow="visible">
-              <DagEdges edges={edges} positions={positions} bestPath={bestPath} />
-              <DagNodes
-                layouts={layouts}
-                bestPath={bestPath}
-                selectedKey={selectedKey}
-                currentKey={root?.key ?? null}
-                onSelect={setSelectedKey}
-              />
-            </svg>
+            {/* Dot-grid — fixed to the viewport so it always fills the panel.
+                The background-position tracks the pan offset so dots appear
+                to move with the canvas without being clipped by canvas bounds. */}
+            <div
+              className="pointer-events-none absolute inset-0"
+              style={{
+                backgroundImage: 'radial-gradient(circle, #ccc7bc 1.5px, transparent 1.5px)',
+                backgroundSize: `${28 * panZoom.scale}px ${28 * panZoom.scale}px`,
+                backgroundPosition: `${panZoom.offset.x % (28 * panZoom.scale)}px ${panZoom.offset.y % (28 * panZoom.scale)}px`,
+              }}
+            />
+
+            {/* Canvas content — only nodes/edges move with the pan/zoom transform */}
+            <div
+              className="absolute left-0 top-0"
+              style={{
+                width: canvasWidth,
+                height: canvasHeight,
+                transform: `translate(${panZoom.offset.x}px, ${panZoom.offset.y}px) scale(${panZoom.scale})`,
+                transformOrigin: '0 0',
+                willChange: 'transform',
+              }}
+            >
+
+              <svg
+                width={canvasWidth}
+                height={canvasHeight}
+                overflow="visible"
+                style={{ position: 'relative' }}
+              >
+                <DagEdges edges={edges} positions={positions} bestPath={bestPath} />
+                <DagNodes
+                  layouts={layouts}
+                  bestPath={bestPath}
+                  selectedKey={selectedKey}
+                  currentKey={root?.key ?? null}
+                  onSelect={setSelectedKey}
+                />
+              </svg>
+            </div>
+
+            {/* Zoom percentage badge — fixed in viewport */}
+            <div
+              className="pointer-events-none absolute bottom-3 right-3 rounded px-2 py-1 text-[11px] tabular-nums text-stone-400"
+              style={{ background: 'rgba(247,244,239,0.9)', border: '1px solid #e5e0d8' }}
+            >
+              {Math.round(panZoom.scale * 100)}%
+            </div>
           </div>
 
+          {/* Legend */}
           <div
-            className="pointer-events-none absolute bottom-3 right-3 rounded px-2 py-1 text-[11px] tabular-nums text-stone-400"
-            style={{ background: 'rgba(247,244,239,0.9)', border: '1px solid #e5e0d8' }}
+            className="shrink-0 flex flex-wrap items-center gap-x-5 gap-y-1.5 border-t border-stone-100 px-4 py-2"
+            style={{ fontSize: 10, color: '#a09585' }}
           >
-            {Math.round(panZoom.scale * 100)}%
+            <span className="flex items-center gap-1.5">
+              <span style={{ display: 'inline-block', width: 18, height: 2.5, background: '#7a90b8', borderRadius: 2 }} />
+              best line
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: '#f5f0e6', border: '1px solid #8b7355' }} />
+              current position
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: '#f0f7f0', border: '1px solid #8aad8a' }} />
+              AI wins
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: '#fdf0f0', border: '1px solid #c49090' }} />
+              human wins
+            </span>
+            <span className="flex items-center gap-1.5">
+              <span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 3, background: '#f9f7f4', border: '1px solid #c5bfb5' }} />
+              draw
+            </span>
+            <span className="ml-auto" style={{ color: '#b8b0a5' }}>
+              score: <span style={{ color: '#3d6b3d' }}>+N</span> AI advantage · <span style={{ color: '#7f3d3d' }}>−N</span> human advantage · 0 draw · |N| = speed (higher = faster win)
+            </span>
           </div>
-        </div>
+        </>
       )}
 
       {tab === 'mcts' && (
-        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <div className="min-h-0 flex-1 overflow-y-auto p-4" style={{ background: '#f7f4ef' }}>
           <MctsPanel />
         </div>
       )}

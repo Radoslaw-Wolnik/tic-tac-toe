@@ -12,6 +12,10 @@ interface DagNodesProps {
   onSelect: (key: string) => void
 }
 
+// Padding around the foreignObject so the scaled-up hover state
+// doesn't get clipped by the SVG element boundary.
+const PAD = 10
+
 export function DagNodes({ layouts, bestPath, selectedKey, currentKey, onSelect }: DagNodesProps) {
   return (
     <>
@@ -21,7 +25,6 @@ export function DagNodes({ layouts, bestPath, selectedKey, currentKey, onSelect 
         const isCurrent  = currentKey === item.node.key
         const outcome    = item.node.outcome
 
-        // Paper palette
         let bg      = '#ffffff'
         let border  = '#ddd8cf'
         let outline = 'none'
@@ -45,29 +48,51 @@ export function DagNodes({ layouts, bestPath, selectedKey, currentKey, onSelect 
           item.node.score < 0 ? '#7f3d3d' : '#a09080'
 
         return (
-          <foreignObject key={item.node.key} x={item.x} y={item.y} width={NODE_SIZE} height={NODE_SIZE}>
+          // Expand the foreignObject by PAD on every side so the CSS
+          // scale(1.08) hover never gets clipped. The button is offset
+          // back by PAD so it visually sits at the original position.
+          <foreignObject
+            key={item.node.key}
+            x={item.x - PAD}
+            y={item.y - PAD}
+            width={NODE_SIZE + PAD * 2}
+            height={NODE_SIZE + PAD * 2}
+            // Both attributes needed for cross-browser compatibility
+            overflow="visible"
+            style={{ overflow: 'visible' }}
+          >
             <button
               type="button"
               onClick={() => onSelect(item.node.key)}
               className="dag-node"
               style={{
-                width: '100%', height: '100%',
-                display: 'flex', flexDirection: 'column',
-                alignItems: 'center', justifyContent: 'center',
+                position: 'relative',
+                left: PAD,
+                top: PAD,
+                width: NODE_SIZE,
+                height: NODE_SIZE,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
                 borderRadius: 10,
                 border: `1px solid ${border}`,
-                outline, outlineOffset: '-1px',
+                outline,
+                outlineOffset: '-1px',
                 background: bg,
                 cursor: 'pointer',
-                padding: 5, gap: 3,
-                transition: 'transform 120ms ease, filter 120ms ease',
+                padding: 5,
+                gap: 3,
+                transition: 'transform 120ms ease, filter 120ms ease, box-shadow 120ms ease',
               }}
             >
               <MiniBoard board={item.node.board} />
               <span style={{
-                fontSize: 8, fontWeight: 700,
+                fontSize: 8,
+                fontWeight: 700,
                 fontVariantNumeric: 'tabular-nums',
-                color: scoreColor, lineHeight: 1,
+                color: scoreColor,
+                lineHeight: 1,
               }}>
                 {scoreLabel(item.node.score)}
               </span>

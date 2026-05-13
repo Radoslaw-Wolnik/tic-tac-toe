@@ -56,18 +56,29 @@
     align-items: center;
     justify-content: center;
   }
+
   .board-cell:not(:disabled):hover {
     border-color: #8b7355;
     background: #f5f0e8;
   }
+
   .board-cell:focus-visible {
     outline: 2px solid #8b7355;
     outline-offset: 2px;
   }
+
   .board-cell:disabled { cursor: default; }
+
   .board-cell[data-highlight="true"] {
     border-color: #8b7355;
     background: #f5f0e8;
+  }
+
+  /* AI-considering state — vivid amber so it's unmissable */
+  .board-cell--considering {
+    border-color: #d97706 !important;
+    background: #fffbeb !important;
+    box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.25) !important;
   }
 
   /* Ink-style icon button (undo/redo) */
@@ -85,11 +96,13 @@
     transition: border-color 150ms, color 150ms, background 150ms;
     font-size: 13px;
   }
+
   .icon-btn:hover:not(:disabled) {
     border-color: #8b7355;
     color: #44403c;
     background: #f5f0e8;
   }
+
   .icon-btn:disabled {
     opacity: 0.3;
     cursor: default;
@@ -101,6 +114,22 @@
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: #ddd8cf; border-radius: 999px; }
 
-/* DAG node hover — CSS only */
-.dag-node:hover  { transform: scale(1.06); filter: brightness(0.96); }
+/* DAG node hover — CSS only.
+   overflow:visible on foreignObject lets the scaled-up card escape its boundary. */
+foreignObject { overflow: visible; }
+
+.dag-node:hover {
+  transform: scale(1.08);
+  filter: brightness(0.96);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+  z-index: 10;
+  position: relative;
+}
+
 .dag-node:active { transform: scale(0.97); }
+
+/* Pulse animation for the status dot during AI thinking */
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50%       { opacity: 0.4; transform: scale(0.75); }
+}

@@ -10,6 +10,7 @@ export interface PanZoom {
   onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => void
   onPointerUp: () => void
   centerOn: (cx: number, cy: number, targetScale?: number) => void
+  centerOnTop: (cx: number, cy: number, targetScale?: number) => void
 }
 
 const MIN_SCALE = 0.5
@@ -19,11 +20,9 @@ export function usePanZoom(): PanZoom {
   const [offset, setOffset] = useState({ x: 0, y: 0 })
   const [scale, setScale] = useState(0.8)
   const [dragging, setDragging] = useState(false)
-
   const dragStart = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null)
   const viewportRef = useRef<HTMLDivElement>(null)
 
-  // Keep live refs so the native wheel handler can read them without being re-registered
   const offsetRef = useRef(offset)
   const scaleRef  = useRef(scale)
   offsetRef.current = offset
@@ -32,33 +31,25 @@ export function usePanZoom(): PanZoom {
   useEffect(() => {
     const el = viewportRef.current
     if (!el) return
-
     function handleWheel(e: WheelEvent) {
       e.preventDefault()
       e.stopPropagation()
-
       const rect = el!.getBoundingClientRect()
-      // Mouse position relative to the viewport element
       const mx = e.clientX - rect.left
       const my = e.clientY - rect.top
-
       const oldScale  = scaleRef.current
       const oldOffset = offsetRef.current
       const rawNext   = oldScale * (1 - e.deltaY * 0.001)
       const newScale  = Math.min(MAX_SCALE, Math.max(MIN_SCALE, rawNext))
-
-      // Zoom towards the cursor: keep the canvas point under the cursor fixed
       const newOffset = {
         x: mx - (mx - oldOffset.x) * (newScale / oldScale),
         y: my - (my - oldOffset.y) * (newScale / oldScale),
       }
-
       scaleRef.current  = newScale
       offsetRef.current = newOffset
       setScale(newScale)
       setOffset(newOffset)
     }
-
     el.addEventListener('wheel', handleWheel, { passive: false })
     return () => el.removeEventListener('wheel', handleWheel)
   }, [])
@@ -83,7 +74,7 @@ export function usePanZoom(): PanZoom {
     dragStart.current = null
   }
 
-  /** Centre the canvas point (cx, cy) in the viewport. */
+  /** Centre the canvas point (cx, cy) in the middle of the viewport. */
   const centerOn = useCallback((cx: number, cy: number, targetScale?: number) => {
     const el = viewportRef.current
     if (!el) return
@@ -99,5 +90,21 @@ export function usePanZoom(): PanZoom {
     setOffset(newOffset)
   }, [])
 
-  return { offset, scale, dragging, viewportRef, onPointerDown, onPointerMove, onPointerUp, centerOn }
+  /** Place the canvas point (cx, cy) near the top of the viewport (80px from top, horizontally centred). */
+  const centerOnTop = useCallback((cx: number, cy: number, targetScale?: number) => {
+    const el = viewportRef.current
+    if (!el) return
+    const { width } = el.getBoundingClientRect()
+    const s = targetScale ?? scaleRef.current
+    const newOffset = {
+      x: width / 2 - cx * s,
+      y: 80 - cy * s,
+    }
+    scaleRef.current  = s
+    offsetRef.current = newOffset
+    setScale(s)
+    setOffset(newOffset)
+  }, [])
+
+  return { offset, scale, dragging, viewportRef, onPointerDown, onPointerMove, onPointerUp, centerOn, centerOnTop }
 }

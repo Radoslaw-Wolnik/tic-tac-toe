@@ -6,8 +6,8 @@ import { BoardCell } from './BoardCell'
 function UndoIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M2 4h6a4 4 0 0 1 0 8H5" />
-      <polyline points="2 1 2 4 5 4" />
+      <path d="M5 3H9a4 4 0 0 1 0 8H6" />
+      <path d="M5 1L2 3.5L5 6" />
     </svg>
   )
 }
@@ -15,8 +15,8 @@ function UndoIcon() {
 function RedoIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 4H6a4 4 0 0 0 0 8h3" />
-      <polyline points="12 1 12 4 9 4" />
+      <path d="M9 3H5a4 4 0 0 0 0 8h3" />
+      <path d="M9 1L12 3.5L9 6" />
     </svg>
   )
 }
@@ -80,13 +80,27 @@ export function Board() {
       </div>
 
       {/* Status line */}
-      <p className="mb-4 text-sm font-medium transition-colors" style={{ color: statusColor }}>
+      <p
+        className="mb-4 text-sm font-medium transition-colors"
+        style={{ color: statusColor }}
+      >
+        {aiThinking.active && (
+          <span
+            className="mr-2 inline-block h-2 w-2 rounded-full"
+            style={{ background: '#b45309', animation: 'pulse 0.9s ease-in-out infinite' }}
+          />
+        )}
         {statusText}
       </p>
 
       {/* Board — with end-game overlay */}
       <div className="relative">
-        <div className={['grid grid-cols-3 gap-2 transition-opacity duration-200', isOver ? 'opacity-30' : ''].join(' ')}>
+        <div
+          className={[
+            'grid grid-cols-3 gap-2 transition-opacity duration-200',
+            isOver ? 'opacity-30' : '',
+          ].join(' ')}
+        >
           {board.map((value, index) => (
             <BoardCell
               key={index}

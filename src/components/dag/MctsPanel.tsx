@@ -9,6 +9,7 @@ export function MctsPanel() {
   const [results, setResults]   = useState<MctsResult[]>([])
   const [running, setRunning]   = useState(false)
   const [sims, setSims]         = useState(2000)
+
   const boardKey = board.map((c) => c ?? '-').join('')
 
   useEffect(() => {
@@ -24,50 +25,88 @@ export function MctsPanel() {
   const maxVisits = useMemo(() => Math.max(...results.map((r) => r.visits), 1), [results])
 
   if (status !== 'playing' && results.length === 0) {
-    return <p className="text-sm text-stone-400">Start a game to see MCTS estimates.</p>
+    return (
+      <p className="text-sm" style={{ color: '#a09080' }}>
+        Start a game to see MCTS estimates.
+      </p>
+    )
   }
 
   return (
     <div className="space-y-5">
+      {/* Toolbar */}
       <div className="flex items-center justify-between">
-        <p className="text-[11px] font-semibold uppercase tracking-widest text-stone-400">
+        <p className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: '#a09080' }}>
           {running ? 'Running…' : `${sims.toLocaleString()} simulations · ${turn} to move`}
         </p>
         <div className="flex gap-1">
           {SIM_OPTIONS.map((n) => (
-            <button key={n} type="button" onClick={() => setSims(n)}
-              className={['rounded px-2 py-0.5 text-[11px] font-semibold transition-colors',
-                sims === n ? 'bg-stone-100 text-stone-700' : 'text-stone-400 hover:text-stone-600',
-              ].join(' ')}>
+            <button
+              key={n}
+              type="button"
+              onClick={() => setSims(n)}
+              className="rounded px-2 py-0.5 text-[11px] font-semibold transition-colors"
+              style={
+                sims === n
+                  ? { background: '#ede8e0', color: '#44403c' }
+                  : { background: 'transparent', color: '#a09080' }
+              }
+            >
               {n >= 1000 ? `${n / 1000}k` : n}
             </button>
           ))}
         </div>
       </div>
 
+      {/* Loading */}
       {running ? (
-        <div className="flex items-center gap-2 text-sm text-stone-400">
-          <span className="inline-block h-3 w-3 animate-spin rounded-full border border-stone-400 border-t-transparent" />
+        <div className="flex items-center gap-2 text-sm" style={{ color: '#a09080' }}>
+          <span
+            className="inline-block h-3 w-3 animate-spin rounded-full"
+            style={{ border: '1.5px solid #c5bfb5', borderTopColor: 'transparent' }}
+          />
           Computing…
         </div>
       ) : (
         <div className="space-y-4">
           {results.map((r) => {
-            const pct = (r.winRate * 100).toFixed(1)
+            const pct  = (r.winRate * 100).toFixed(1)
             const barW = maxVisits > 0 ? (r.visits / maxVisits) * 100 : 0
-            const col = r.winRate > 0.55 ? '#3d6b3d' : r.winRate < 0.35 ? '#7f3d3d' : '#6b5e4a'
+            const col  = r.winRate > 0.55 ? '#3d6b3d' : r.winRate < 0.35 ? '#7f3d3d' : '#6b5e4a'
+
             return (
               <div key={r.move}>
                 <div className="mb-1 flex items-baseline justify-between">
-                  <span className="text-xs font-semibold text-stone-600">Cell {r.move + 1}</span>
-                  <span className="text-xs tabular-nums font-medium" style={{ color: col }}>{pct}%</span>
+                  <span className="text-xs font-semibold" style={{ color: '#44403c' }}>
+                    Cell {r.move + 1}
+                  </span>
+                  <span
+                    className="text-xs tabular-nums font-medium"
+                    style={{ color: col }}
+                  >
+                    {pct}%
+                  </span>
                 </div>
-                <div className="h-1 w-full overflow-hidden rounded-full bg-stone-100">
-                  <div className="h-full rounded-full transition-all duration-500"
-                    style={{ width: `${barW}%`, background: col }} />
+
+                {/* Track */}
+                <div
+                  className="h-1.5 w-full overflow-hidden rounded-full"
+                  style={{ background: '#ddd8cf' }}
+                >
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{ width: `${barW}%`, background: col }}
+                  />
                 </div>
-                <div className="mt-1 flex gap-3 text-[10px] tabular-nums text-stone-300">
-                  <span>W {r.wins}</span><span>D {r.draws}</span><span>L {r.losses}</span>
+
+                {/* Sub-stats */}
+                <div
+                  className="mt-1 flex gap-3 text-[10px] tabular-nums"
+                  style={{ color: '#b0a898' }}
+                >
+                  <span>W {r.wins}</span>
+                  <span>D {r.draws}</span>
+                  <span>L {r.losses}</span>
                   <span className="ml-auto">{r.visits.toLocaleString()} visits</span>
                 </div>
               </div>
@@ -75,8 +114,11 @@ export function MctsPanel() {
           })}
         </div>
       )}
-      <p className="text-[11px] leading-5 text-stone-300">
-        MCTS uses random playouts — not perfect play. Higher simulations = more accurate estimates. Compare win rates with the minimax scores in the DAG view.
+
+      {/* Footer note */}
+      <p className="text-[11px] leading-5" style={{ color: '#b0a898' }}>
+        MCTS uses random playouts — not perfect play. Higher simulations = more accurate estimates.
+        Compare win rates with the minimax scores in the DAG view.
       </p>
     </div>
   )
