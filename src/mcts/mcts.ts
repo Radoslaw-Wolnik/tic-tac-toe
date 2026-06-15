@@ -74,11 +74,11 @@ function simulate(board: Board, playerToMove: Player, startingPlayer: Player): '
   }
 }
 
-function backpropagate(node: MctsNode, result: 'win' | 'draw' | 'loss', startingPlayer: Player) {
+function backpropagate(node: MctsNode, result: 'win' | 'draw' | 'loss') {
   let current: MctsNode | null = node
   while (current !== null) {
     current.visits++
-    // A win for startingPlayer means a win score for all nodes on the path
+    // Simulation results are already relative to the root player.
     if (result === 'win') current.wins++
     if (result === 'draw') current.draws++
     current = current.parent
@@ -126,7 +126,7 @@ export function runMcts(
     }
 
     // 4. Backpropagation
-    backpropagate(node, simResult, playerToMove)
+    backpropagate(node, simResult)
   }
 
   // Aggregate per-move stats from root's direct children

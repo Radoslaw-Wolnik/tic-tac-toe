@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { PointerEvent as ReactPointerEvent } from 'react'
+import type { PointerEvent as ReactPointerEvent, RefObject } from 'react'
 
 export interface PanZoom {
   offset: { x: number; y: number }
   scale: number
   dragging: boolean
-  viewportRef: React.RefObject<HTMLDivElement>
+  viewportRef: RefObject<HTMLDivElement | null>
   onPointerDown: (e: ReactPointerEvent<HTMLDivElement>) => void
   onPointerMove: (e: ReactPointerEvent<HTMLDivElement>) => void
   onPointerUp: () => void
