@@ -13,6 +13,7 @@ export interface GameNode {
   playerToMove: Player
   outcome: Outcome
   score: number
+  winChance: number
   depth: number
   children: MoveEdge[]
   bestMove: number | null
