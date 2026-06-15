@@ -1,9 +1,17 @@
-import { cloneBoard, createEmptyBoard, getWinner, scoreOutcome, stateToKey } from './evaluate'
+import { WIN_LINES, cloneBoard, createEmptyBoard, getWinner, scoreOutcome, stateToKey } from './evaluate'
 import type { Board, Cell, GameGraph, GameNode, MoveEdge, Outcome, Player, StateKey } from '../types'
 
 const AI_PLAYER: Player = 'O'
 const HUMAN_PLAYER: Player = 'X'
 const MOVE_PREFERENCE = [4, 0, 2, 6, 8, 1, 3, 5, 7] as const
+const CENTER = 4
+const CORNERS = [0, 2, 6, 8] as const
+const OPPOSITE_CORNER: Readonly<Record<number, number>> = {
+  0: 8,
+  2: 6,
+  6: 2,
+  8: 0,
+}
 
 function movePreferenceIndex(move: number): number {
   return MOVE_PREFERENCE.indexOf(move as (typeof MOVE_PREFERENCE)[number])
@@ -24,6 +32,80 @@ function nextPlayer(player: Player): Player {
   return player === HUMAN_PLAYER ? AI_PLAYER : HUMAN_PLAYER
 }
 
+function isCorner(move: number): boolean {
+  return CORNERS.includes(move as (typeof CORNERS)[number])
+}
+
+function countMarks(board: Board, player: Player): number {
+  return board.filter((cell) => cell === player).length
+}
+
+function getWinningMoves(board: Board, player: Player): number[] {
+  const moves = new Set<number>()
+
+  for (const line of WIN_LINES) {
+    const playerMarks = line.filter((index) => board[index] === player).length
+    const empty = line.filter((index) => board[index] === null)
+    if (playerMarks === 2 && empty.length === 1) moves.add(empty[0])
+  }
+
+  return [...moves].sort(compareMoves)
+}
+
+function playMove(board: Board, player: Player, move: number): Board {
+  const nextBoard = cloneBoard(board)
+  nextBoard[move] = player as Cell
+  return nextBoard
+}
+
+function createsFork(board: Board, player: Player, move: number): boolean {
+  return getWinningMoves(playMove(board, player, move), player).length >= 2
+}
+
+function getForkMoves(board: Board, player: Player): number[] {
+  return getLegalMoves(board).filter((move) => createsFork(board, player, move))
+}
+
+function blocksOpponentFork(board: Board, player: Player, move: number): boolean {
+  const opponent = nextPlayer(player)
+  if (getForkMoves(board, opponent).length === 0) return false
+  return getForkMoves(playMove(board, player, move), opponent).length === 0
+}
+
+function blocksImmediateWin(board: Board, player: Player, move: number): boolean {
+  return getWinningMoves(board, nextPlayer(player)).includes(move)
+}
+
+function playsOpeningCorner(board: Board, move: number): boolean {
+  return board.every((cell) => cell === null) && isCorner(move)
+}
+
+function playsOppositeOwnOpeningCorner(board: Board, player: Player, move: number): boolean {
+  const opponent = nextPlayer(player)
+  if (board[CENTER] !== opponent) return false
+  if (countMarks(board, player) !== 1 || countMarks(board, opponent) !== 1) return false
+
+  return CORNERS.some((corner) => board[corner] === player && OPPOSITE_CORNER[corner] === move)
+}
+
+function playsOppositeOpponentCorner(board: Board, player: Player, move: number): boolean {
+  const opponent = nextPlayer(player)
+  return CORNERS.some((corner) => board[corner] === opponent && OPPOSITE_CORNER[corner] === move)
+}
+
+function moveStrategyScore(board: Board, player: Player, move: number): number {
+  if (getWinningMoves(board, player).includes(move)) return 800
+  if (blocksImmediateWin(board, player, move)) return 700
+  if (createsFork(board, player, move)) return 600
+  if (blocksOpponentFork(board, player, move)) return 500
+  if (playsOpeningCorner(board, move)) return 450
+  if (move === CENTER) return 400
+  if (playsOppositeOwnOpeningCorner(board, player, move)) return 350
+  if (playsOppositeOpponentCorner(board, player, move)) return 300
+  if (isCorner(move)) return 200
+  return 100
+}
+
 function terminalWinChance(outcome: Exclude<Outcome, null>): number {
   if (outcome === AI_PLAYER) return 1
   return 0
@@ -33,19 +115,29 @@ function isBetterCandidate(
   playerToMove: Player,
   candidateMove: number,
   candidateScore: number,
+  candidateStrategyScore: number,
   candidateWinChance: number,
   bestMove: number | null,
   bestScore: number,
+  bestStrategyScore: number,
   bestWinChance: number,
 ): boolean {
   if (bestMove === null) return true
 
   if (playerToMove === AI_PLAYER) {
     if (candidateScore !== bestScore) return candidateScore > bestScore
-    if (candidateWinChance !== bestWinChance) return candidateWinChance > bestWinChance
   } else {
     if (candidateScore !== bestScore) return candidateScore < bestScore
-    if (candidateWinChance !== bestWinChance) return candidateWinChance < bestWinChance
+  }
+
+  if (candidateStrategyScore !== bestStrategyScore) {
+    return candidateStrategyScore > bestStrategyScore
+  }
+
+  if (candidateWinChance !== bestWinChance) {
+    return playerToMove === AI_PLAYER
+      ? candidateWinChance > bestWinChance
+      : candidateWinChance < bestWinChance
   }
 
   return compareMoves(candidateMove, bestMove) < 0
@@ -94,6 +186,7 @@ function buildSolvedNode(
   const isAiTurn = playerToMove === AI_PLAYER
   let bestMove: number | null = null
   let bestScore = isAiTurn ? -Infinity : Infinity
+  let bestStrategyScore = -Infinity
   let bestWinChance = isAiTurn ? -Infinity : Infinity
   let randomReplyWinChance = 0
 
@@ -107,19 +200,24 @@ function buildSolvedNode(
     node.children.push(edge)
     randomReplyWinChance += child.winChance
 
+    const strategyScore = moveStrategyScore(board, playerToMove, move)
+
     if (
       isBetterCandidate(
         playerToMove,
         move,
         child.score,
+        strategyScore,
         child.winChance,
         bestMove,
         bestScore,
+        bestStrategyScore,
         bestWinChance,
       )
     ) {
       bestMove = move
       bestScore = child.score
+      bestStrategyScore = strategyScore
       bestWinChance = child.winChance
     }
   }
