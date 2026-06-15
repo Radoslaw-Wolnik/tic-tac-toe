@@ -19,7 +19,7 @@ export function computeBestPath(
     keys.add(current.key)
     const bestMove = current.bestMove
     if (bestMove === null) break
-    const edge = current.children.find((c) => c.move === bestMove && !c.pruned)
+    const edge = current.children.find((c) => c.move === bestMove)
     if (!edge) break
     edgeSet.add(`${current.key}->${edge.key}`)
     current = nodes.get(edge.key) ?? null

@@ -13,7 +13,10 @@ export function DagEdges({ edges, positions, bestPath }: DagEdgesProps) {
   return (
     <>
       {edges.map((edge, index) => {
-        if (edge.pruned) return null
+        const edgeId = `${edge.from}->${edge.to}`
+        const isBest = bestPath.edgeSet.has(edgeId)
+        if (edge.pruned && !isBest) return null
+
         const from = positions.get(edge.from)
         const to   = positions.get(edge.to)
         if (!from || !to) return null
@@ -36,9 +39,6 @@ export function DagEdges({ edges, positions, bestPath }: DagEdgesProps) {
         const cp2y = ey - verticalDist * 0.4
 
         const d = `M ${sx} ${sy} C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${ex} ${ey}`
-
-        const edgeId = `${edge.from}->${edge.to}`
-        const isBest = bestPath.edgeSet.has(edgeId)
 
         return (
           <motion.path

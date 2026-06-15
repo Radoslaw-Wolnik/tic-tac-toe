@@ -50,8 +50,10 @@ export function buildDagLayout(root: GameNode, graph: GameGraph): DagLayout {
     if (depth >= MAX_DEPTH) continue
 
     for (const edge of node.children) {
+      if (edge.pruned && edge.move !== node.bestMove) continue
+
       const child = graph.nodes.get(edge.key)
-      // For pruned edges the child may not be in the graph — skip silently
+      // Some pruned children are only annotations from the alpha-beta pass.
       if (!child) continue
 
       const nextDepth = depth + 1
