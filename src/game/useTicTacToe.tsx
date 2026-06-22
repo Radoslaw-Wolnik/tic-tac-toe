@@ -1,6 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { buildGameGraph, getNodeByState } from './buildGraph'
 import { cloneBoard, createEmptyBoard, getWinner } from './evaluate'
+import { getUndoTargetIndex } from './history'
 import type { Board, GameGraph, GameNode, Outcome, Player } from '../types'
 
 export type GameStatus = 'playing' | 'won' | 'draw'
@@ -71,9 +72,9 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const status   = useMemo(() => computeStatus(winner), [winner])
   const aiRecommendedMove = treeNode?.bestMove ?? null
 
-  // Undo goes back 2 steps (one AI + one human move) so it's always the human's turn
-  // Special case: if AI goes first, 1 step is enough
-  const canUndo = !aiThinking.active && historyIndex >= (startingPlayer === 'X' ? 2 : 1)
+  // Undo returns to the position where the human made their previous choice.
+  const undoTargetIndex = getUndoTargetIndex(historyIndex, startingPlayer, turn)
+  const canUndo = !aiThinking.active && undoTargetIndex !== null
   // Redo is available when we're not at the tip of history
   const canRedo = !aiThinking.active && historyIndex < history.length - 1
 
@@ -94,21 +95,18 @@ export function GameProvider({ children }: { children: React.ReactNode }) {
   const setStartingPlayer = useCallback((player: Player) => { reset(player) }, [reset])
 
   const undo = useCallback(() => {
-    if (!canUndo) return
+    if (!canUndo || undoTargetIndex === null) return
     clearThinkTimers()
     setAiThinking({ active: false, considering: [], highlight: null })
-    // Step back 2 (human + AI pair), or 1 if AI goes first
-    const steps = startingPlayer === 'X' ? 2 : 1
-    setHistoryIndex((i) => Math.max(0, i - steps))
-  }, [canUndo, startingPlayer])
+    setHistoryIndex(undoTargetIndex)
+  }, [canUndo, undoTargetIndex])
 
   const redo = useCallback(() => {
     if (!canRedo) return
     clearThinkTimers()
     setAiThinking({ active: false, considering: [], highlight: null })
-    const steps = startingPlayer === 'X' ? 2 : 1
-    setHistoryIndex((i) => Math.min(history.length - 1, i + steps))
-  }, [canRedo, history.length, startingPlayer])
+    setHistoryIndex((i) => Math.min(history.length - 1, i + 2))
+  }, [canRedo, history.length])
 
   function animateAiThink(candidates: number[], bestMove: number, onDone: () => void) {
     clearThinkTimers()
